@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>多Agent协作智能需求分析与代码生成平台</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f5f5f5; min-height: 100vh; }
+        .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 20px 0; }
+        .header-content { max-width: 1200px; margin: 0 auto; padding: 0 20px; }
+        .header h1 { font-size: 24px; font-weight: 600; }
+        .header p { opacity: 0.9; margin-top: 5px; font-size: 14px; }
+        .container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+        .card { background: white; border-radius: 12px; box-shadow: 0 2px 12px rgba(0,0,0,0.08); padding: 24px; margin-bottom: 20px; }
+        .card-title { font-size: 18px; font-weight: 600; color: #333; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+        .card-title .icon { width: 24px; height: 24px; background: #667eea; border-radius: 6px; display: flex; align-items: center; justify-content: center; color: white; font-size: 14px; }
+        textarea { width: 100%; min-height: 200px; padding: 12px; border: 1px solid #e0e0e0; border-radius: 8px; font-size: 14px; line-height: 1.6; resize: vertical; font-family: inherit; }
+        textarea:focus { outline: none; border-color: #667eea; box-shadow: 0 0 0 3px rgba(102,126,234,0.1); }
+        .btn-group { display: flex; gap: 12px; margin-top: 16px; }
+        .btn { padding: 12px 24px; border: none; border-radius: 8px; font-size: 14px; font-weight: 500; cursor: pointer; transition: all 0.2s; }
+        .btn-primary { background: #667eea; color: white; }
+        .btn-primary:hover { background: #5a6fd6; }
+        .btn-primary:disabled { background: #ccc; cursor: not-allowed; }
+        .btn-secondary { background: #f0f0f0; color: #333; }
+        .btn-secondary:hover { background: #e0e0e0; }
+        .pipeline-stages { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
+        .stage { padding: 8px 16px; border-radius: 20px; font-size: 13px; font-weight: 500; background: #f0f0f0; color: #666; }
+        .stage.active { background: #667eea; color: white; }
+        .stage.completed { background: #52c41a; color: white; }
+        .stage.error { background: #ff4d4f; color: white; }
+        .result-section { margin-top: 20px; }
+        .result-tabs { display: flex; border-bottom: 1px solid #e0e0e0; margin-bottom: 16px; }
+        .result-tab { padding: 10px 20px; cursor: pointer; font-size: 14px; color: #666; border-bottom: 2px solid transparent; }
+        .result-tab.active { color: #667eea; border-bottom-color: #667eea; }
+        .result-content { display: none; }
+        .result-content.active { display: block; }
+        .json-view { background: #f8f9fa; border-radius: 8px; padding: 16px; font-family: 'Monaco', 'Menlo', monospace; font-size: 13px; line-height: 1.6; overflow-x: auto; white-space: pre-wrap; max-height: 500px; overflow-y: auto; }
+        .log-list { list-style: none; }
+        .log-item { padding: 8px 12px; border-left: 3px solid #667eea; margin-bottom: 8px; background: #f8f9fa; font-size: 13px; }
+        .log-item.success { border-left-color: #52c41a; }
+        .log-item.error { border-left-color: #ff4d4f; }
+        .issue-item { padding: 12px; border-radius: 8px; margin-bottom: 8px; background: #fff7e6; border: 1px solid #ffd591; }
+        .issue-item.critical { background: #fff1f0; border-color: #ffa39e; }
+        .issue-item.warning { background: #fff7e6; border-color: #ffd591; }
+        .issue-item.info { background: #e6f7ff; border-color: #91d5ff; }
+        .issue-header { display: flex; justify-content: space-between; margin-bottom: 4px; }
+        .issue-file { font-weight: 500; color: #333; }
+        .issue-severity { font-size: 12px; padding: 2px 8px; border-radius: 4px; }
+        .issue-severity.critical { background: #ff4d4f; color: white; }
+        .issue-severity.warning { background: #faad14; color: white; }
+        .issue-severity.info { background: #1890ff; color: white; }
+        .score-display { text-align: center; padding: 20px; }
+        .score-number { font-size: 48px; font-weight: 700; }
+        .score-number.pass { color: #52c41a; }
+        .score-number.fail { color: #ff4d4f; }
+        .file-tree { background: #f8f9fa; border-radius: 8px; padding: 12px; }
+        .file-item { padding: 6px 12px; cursor: pointer; border-radius: 4px; font-size: 13px; display: flex; align-items: center; gap: 8px; }
+        .file-item:hover { background: #e6e6e6; }
+        .file-item.active { background: #667eea; color: white; }
+        .file-icon { font-size: 14px; }
+        .code-preview { background: #1e1e1e; color: #d4d4d4; border-radius: 8px; padding: 16px; font-family: 'Monaco', 'Menlo', monospace; font-size: 13px; line-height: 1.6; overflow-x: auto; max-height: 500px; overflow-y: auto; }
+        .loading { display: none; text-align: center; padding: 40px; }
+        .loading.active { display: block; }
+        .spinner { width: 40px; height: 40px; border: 3px solid #f0f0f0; border-top-color: #667eea; border-radius: 50%; animation: spin 1s linear infinite; margin: 0 auto 16px; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .progress-text { color: #666; font-size: 14px; }
+        .two-col { display: grid; grid-template-columns: 200px 1fr; gap: 16px; }
+        .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 12px; background: #667eea; color: white; }
+        .module-card { padding: 12px; border: 1px solid #e0e0e0; border-radius: 8px; margin-bottom: 8px; }
+        .module-name { font-weight: 600; color: #333; margin-bottom: 4px; }
+        .module-desc { font-size: 13px; color: #666; margin-bottom: 8px; }
+        .tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; background: #f0f0f0; color: #666; margin-right: 4px; margin-bottom: 4px; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="header-content">
+            <h1>多Agent协作智能需求分析与代码生成平台</h1>
+            <p>基于mimo的四阶段长链推理：需求解析 → 架构设计 → 代码生成 → 评审闭环</p>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="card">
+            <div class="card-title">
+                <div class="icon">1</div>
+                输入产品需求文档(PRD)
+            </div>
+            <textarea id="prdInput" placeholder="请输入PRD文档内容，或点击下方按钮加载示例..."></textarea>
+            <div class="btn-group">
+                <button class="btn btn-secondary" onclick="loadDemo()">加载示例PRD</button>
+                <button class="btn btn-primary" id="startBtn" onclick="startPipeline()">开始分析</button>
+            </div>
+        </div>
+
+        <div id="pipelineSection" style="display: none;">
+            <div class="card">
+                <div class="card-title">
+                    <div class="icon">2</div>
+                    处理流程
+                </div>
+                <div class="pipeline-stages">
+                    <div class="stage" id="stage-input">输入</div>
+                    <div class="stage" id="stage-requirement">需求解析</div>
+                    <div class="stage" id="stage-architecture">架构设计</div>
+                    <div class="stage" id="stage-code_gen">代码生成</div>
+                    <div class="stage" id="stage-review">代码评审</div>
+                    <div class="stage" id="stage-iteration">迭代优化</div>
+                    <div class="stage" id="stage-done">完成</div>
+                </div>
+                <div class="loading" id="loading">
+                    <div class="spinner"></div>
+                    <p class="progress-text" id="progressText">正在处理...</p>
+                </div>
+            </div>
+
+            <div class="card result-section" id="resultSection" style="display: none;">
+                <div class="result-tabs">
+                    <div class="result-tab active" onclick="switchTab('requirement')">需求清单</div>
+                    <div class="result-tab" onclick="switchTab('architecture')">架构设计</div>
+                    <div class="result-tab" onclick="switchTab('code')">生成代码</div>
+                    <div class="result-tab" onclick="switchTab('review')">评审报告</div>
+                    <div class="result-tab" onclick="switchTab('logs')">执行日志</div>
+                </div>
+
+                <div class="result-content active" id="content-requirement">
+                    <div id="requirementContent"></div>
+                </div>
+
+                <div class="result-content" id="content-architecture">
+                    <div id="architectureContent"></div>
+                </div>
+
+                <div class="result-content" id="content-code">
+                    <div class="two-col">
+                        <div class="file-tree" id="fileTree"></div>
+                        <div class="code-preview" id="codePreview">选择文件查看代码</div>
+                    </div>
+                </div>
+
+                <div class="result-content" id="content-review">
+                    <div id="reviewContent"></div>
+                </div>
+
+                <div class="result-content" id="content-logs">
+                    <ul class="log-list" id="logList"></ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentPipelineId = null;
+        let currentState = null;
+
+        async function loadDemo() {
+            try {
+                const res = await fetch('/api/demo');
+                const data = await res.json();
+                document.getElementById('prdInput').value = data.prd_text;
+            } catch (e) {
+                alert('加载示例失败：' + e.message);
+            }
+        }
+
+        async function startPipeline() {
+            const prdText = document.getElementById('prdInput').value.trim();
+            if (!prdText) {
+                alert('请输入PRD文档内容');
+                return;
+            }
+
+            document.getElementById('startBtn').disabled = true;
+            document.getElementById('pipelineSection').style.display = 'block';
+            document.getElementById('resultSection').style.display = 'none';
+            document.getElementById('loading').classList.add('active');
+            updateProgress('正在初始化...');
+
+            try {
+                const res = await fetch('/api/pipeline/start', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ prd_text: prdText })
+                });
+                const data = await res.json();
+
+                if (data.error) {
+                    alert(data.error);
+                    return;
+                }
+
+                currentPipelineId = data.pipeline_id;
+                currentState = data.state;
+                updateUI(currentState);
+            } catch (e) {
+                alert('请求失败：' + e.message);
+            } finally {
+                document.getElementById('startBtn').disabled = false;
+                document.getElementById('loading').classList.remove('active');
+            }
+        }
+
+        function updateUI(state) {
+            updateStages(state.stage);
+            updateProgress(getStageText(state.stage));
+
+            if (state.stage === 'done' || state.stage === 'error') {
+                document.getElementById('resultSection').style.display = 'block';
+                renderRequirement(state.requirement);
+                renderArchitecture(state.architecture);
+                renderCode(state.code);
+                renderReview(state.review);
+                renderLogs(state.logs);
+            }
+        }
+
+        function updateStages(currentStage) {
+            const stages = ['input', 'requirement', 'architecture', 'code_gen', 'review', 'iteration', 'done'];
+            const currentIndex = stages.indexOf(currentStage);
+
+            stages.forEach((stage, index) => {
+                const el = document.getElementById('stage-' + stage);
+                if (el) {
+                    el.className = 'stage';
+                    if (index < currentIndex) el.classList.add('completed');
+                    else if (index === currentIndex) el.classList.add('active');
+                }
+            });
+        }
+
+        function getStageText(stage) {
+            const texts = {
+                'input': '准备输入...',
+                'requirement': '正在解析需求...',
+                'architecture': '正在设计架构...',
+                'code_gen': '正在生成代码...',
+                'review': '正在评审代码...',
+                'iteration': '正在迭代优化...',
+                'done': '处理完成！',
+                'error': '发生错误'
+            };
+            return texts[stage] || '处理中...';
+        }
+
+        function updateProgress(text) {
+            document.getElementById('progressText').textContent = text;
+        }
+
+        function switchTab(tab) {
+            document.querySelectorAll('.result-tab').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.result-content').forEach(el => el.classList.remove('active'));
+            event.target.classList.add('active');
+            document.getElementById('content-' + tab).classList.add('active');
+        }
+
+        function renderRequirement(req) {
+            if (!req) return;
+            let html = `<h3>${req.project_name}</h3>`;
+            html += `<p style="color: #666; margin: 8px 0 16px;">${req.summary}</p>`;
+            html += '<div style="display: grid; gap: 12px;">';
+            req.items.forEach(item => {
+                html += `<div class="module-card">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                        <span class="module-name">${item.id}: ${item.title}</span>
+                        <span class="tag">${item.priority}</span>
+                    </div>
+                    <div class="module-desc">${item.description}</div>
+                    <div style="font-size: 13px; color: #888;">
+                        <strong>验收条件：</strong>
+                        <ul style="margin-top: 4px; padding-left: 20px;">
+                            ${item.acceptance_criteria.map(c => `<li>${c}</li>`).join('')}
+                        </ul>
+                    </div>
+                </div>`;
+            });
+            html += '</div>';
+            document.getElementById('requirementContent').innerHTML = html;
+        }
+
+        function renderArchitecture(arch) {
+            if (!arch) return;
+            let html = `<p style="color: #666; margin-bottom: 16px;">${arch.overview}</p>`;
+            html += '<h4 style="margin-bottom: 12px;">技术栈</h4>';
+            html += '<div style="margin-bottom: 16px;">';
+            arch.tech_stack.forEach(tech => {
+                html += `<span class="badge" style="margin-right: 4px; margin-bottom: 4px;">${tech}</span>`;
+            });
+            html += '</div>';
+            html += '<h4 style="margin-bottom: 12px;">模块设计</h4>';
+            html += '<div style="display: grid; gap: 12px;">';
+            arch.modules.forEach(mod => {
+                html += `<div class="module-card">
+                    <div class="module-name">${mod.name}</div>
+                    <div class="module-desc">${mod.responsibility}</div>
+                    <div style="font-size: 13px; color: #888;">
+                        <strong>接口：</strong>${mod.interfaces.join(', ')}
+                    </div>
+                    ${mod.dependencies.length ? `<div style="font-size: 13px; color: #888; margin-top: 4px;"><strong>依赖：</strong>${mod.dependencies.join(', ')}</div>` : ''}
+                </div>`;
+            });
+            html += '</div>';
+            html += `<div style="margin-top: 16px; padding: 12px; background: #f8f9fa; border-radius: 8px;">
+                <strong>数据流：</strong>${arch.data_flow}
+            </div>`;
+            document.getElementById('architectureContent').innerHTML = html;
+        }
+
+        function renderCode(code) {
+            if (!code) return;
+            const fileTree = document.getElementById('fileTree');
+            const codePreview = document.getElementById('codePreview');
+
+            let treeHtml = '';
+            code.files.forEach((file, index) => {
+                treeHtml += `<div class="file-item ${index === 0 ? 'active' : ''}" onclick="showFile(${index})">
+                    <span class="file-icon">📄</span>
+                    ${file.path}
+                </div>`;
+            });
+            fileTree.innerHTML = treeHtml;
+
+            window.codeFiles = code.files;
+            if (code.files.length > 0) {
+                showFile(0);
+            }
+        }
+
+        function showFile(index) {
+            const file = window.codeFiles[index];
+            document.getElementById('codePreview').textContent = file.content;
+            document.querySelectorAll('.file-item').forEach((el, i) => {
+                el.classList.toggle('active', i === index);
+            });
+        }
+
+        function renderReview(review) {
+            if (!review) return;
+            let html = '<div class="score-display">';
+            html += `<div class="score-number ${review.passed ? 'pass' : 'fail'}">${review.score}</div>`;
+            html += `<div style="color: ${review.passed ? '#52c41a' : '#ff4d4f'}; font-weight: 500;">${review.passed ? '评审通过' : '需要优化'}</div>`;
+            html += '</div>';
+            html += `<p style="color: #666; margin-bottom: 16px;">${review.summary}</p>`;
+
+            if (review.issues.length > 0) {
+                html += '<h4 style="margin-bottom: 12px;">发现的问题</h4>';
+                review.issues.forEach(issue => {
+                    html += `<div class="issue-item ${issue.severity}">
+                        <div class="issue-header">
+                            <span class="issue-file">${issue.file}${issue.line ? ':' + issue.line : ''}</span>
+                            <span class="issue-severity ${issue.severity}">${issue.severity}</span>
+                        </div>
+                        <div style="margin-top: 4px; font-size: 14px;">${issue.description}</div>
+                        <div style="margin-top: 4px; font-size: 13px; color: #666;">建议：${issue.suggestion}</div>
+                    </div>`;
+                });
+            }
+
+            if (review.improvement_suggestions.length > 0) {
+                html += '<h4 style="margin-top: 16px; margin-bottom: 12px;">改进建议</h4>';
+                html += '<ul style="padding-left: 20px; color: #666;">';
+                review.improvement_suggestions.forEach(s => {
+                    html += `<li style="margin-bottom: 4px;">${s}</li>`;
+                });
+                html += '</ul>';
+            }
+            document.getElementById('reviewContent').innerHTML = html;
+        }
+
+        function renderLogs(logs) {
+            if (!logs) return;
+            const logList = document.getElementById('logList');
+            logList.innerHTML = logs.map(log => {
+                const isError = log.includes('错误');
+                const isSuccess = log.includes('完成') || log.includes('通过');
+                return `<li class="log-item ${isError ? 'error' : isSuccess ? 'success' : ''}">${log}</li>`;
+            }).join('');
+        }
+    </script>
+</body>
+</html>
